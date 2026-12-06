@@ -122,3 +122,26 @@ async def test_offline_and_silent():
     empty = HusdataMqttSource("02000000ffff/HP", Broker({}).subscribe, Broker({}).publish)
     with pytest.raises(SourceError):
         await empty.async_info()
+
+
+async def test_a_pump_that_reports_no_power_gets_the_estimate():
+    """C130 read 0 W with the compressor on: the role falls to consumption per run hour, 12236 kWh / 34219 h."""
+    from custom_components.rego_local_easyconf.merge import bind, first_value
+
+    broker = Broker(RECORDED)
+    source = HusdataMqttSource(PREFIX, broker.subscribe, broker.publish)
+    await source.async_info()
+    points = await source.async_points()
+    values = await source.async_read(points)
+    assert values["husdata:heatpump:C130"] is None  # 0 W with 1A01 on
+    assert values["husdata:heatpump:power_estimate"] == 358
+    bindings, _own = bind({"husdata": points})
+    value, point = first_value(bindings["compressor_power"], values, {"husdata": True})
+    assert (value, point.key) == (358, "power_estimate")
+    # compressor at rest: 0 W, and a real C130 reading stands as it is
+    resting = {**values, "husdata:heatpump:1A01": False, "husdata:heatpump:C130": 0}
+    from custom_components.rego_local_easyconf.husdata import finish_values
+
+    rested = finish_values(resting)
+    assert rested["husdata:heatpump:power_estimate"] == 0
+    assert rested["husdata:heatpump:C130"] == 0

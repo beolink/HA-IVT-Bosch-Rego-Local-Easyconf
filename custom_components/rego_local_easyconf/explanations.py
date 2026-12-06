@@ -63,8 +63,8 @@ ROLE_TEXTS: dict[str, tuple[str, str]] = {
     ),
     "compressor_speed": ("Kompressorns varvtal i procent av max.", "The compressor's speed in percent of its maximum."),
     "compressor_power": (
-        "Elen kompressorn drar just nu, mätt av pumpen själv. Tillsatsen ingår inte.",
-        "The electricity the compressor draws right now, as the pump measures it. The aux heater is not included.",
+        "Elen kompressorn drar just nu, mätt av pumpen själv där den mäter. En pump som inte rapporterar sin effekt får den uppskattad ur sina egna räknare: kompressorns förbrukning per drifttimme medan den går (attributet source_title säger vilket). Tillsatsen ingår inte.",
+        "The electricity the compressor draws right now, as the pump measures it where it does. A pump that reports no power gets it estimated from its own counters: the compressor's consumption per run hour while it runs (the source_title attribute says which). The aux heater is not included.",
     ),
     "heat_output": ("Värmeeffekten pumpen avger just nu.", "The heat the pump is delivering right now."),
     "compressor_starts": (

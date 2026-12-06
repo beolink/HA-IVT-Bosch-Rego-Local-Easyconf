@@ -267,6 +267,38 @@ def consumption(values: dict[str, Value]) -> Value:
     return round(float(a) + float(b), 1)
 
 
+#: The compressor's electric power where the pump reports none, from its own
+#: counters: the compressor's consumption over its run time (5C54 kWh / 6C60 h)
+#: while the compressor runs (1A01), 0 while it rests. The H66 on an exhaust
+#: air IVT (Rego 2000/3000) sent C130 "Power draw HP" 0, the compressor speed
+#: 0 % and the compressor power 0 kW with the compressor on (2026-12-06), so
+#: the house card had no power for it; its counters gave 12236 kWh over
+#: 34219 h, 358 W. An average over the pump's life: a single-speed compressor
+#: draws close to it, an inverter one more at full speed and less at low.
+ESTIMATE = Point(SOURCE_HUSDATA, "heatpump", "power_estimate",
+                 "Electric power (estimated: compressor consumption per run hour)", NUMBER,
+                 unit="W", device_class="power", state_class="measurement")
+_ESTIMATE_KEYS = frozenset({"1A01", "5C54", "6C60"})
+
+
+def _num(values: dict[str, Value], idx: str) -> float | None:
+    v = values.get(f"{SOURCE_HUSDATA}:heatpump:{idx}")
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def power_estimate(values: dict[str, Value]) -> Value:
+    running = values.get(f"{SOURCE_HUSDATA}:heatpump:1A01")
+    kwh, hours = _num(values, "5C54"), _num(values, "6C60")
+    if running is None or kwh is None or not hours:
+        return None
+    return round(kwh / hours * 1000) if running else 0
+
+
 def finish(points: list[Point], values: dict[str, Value], keys: set[str]) -> tuple[list[Point], dict[str, Value]]:
     """The points and first values of an installation, with the total consumption
     beside them and no aux counters that only copy the supplied energy."""
@@ -274,6 +306,8 @@ def finish(points: list[Point], values: dict[str, Value], keys: set[str]) -> tup
         # Total consumption is the compressor's and the aux heater's together,
         # as on the EMS bus; Husdata lists them apart.
         points = [*points, TOTAL]
+    if keys >= _ESTIMATE_KEYS:
+        points = [*points, ESTIMATE]
     copies = aux_copies_supplied(values)
     values = finish_values(values)
     if copies:
@@ -286,6 +320,12 @@ def finish(points: list[Point], values: dict[str, Value], keys: set[str]) -> tup
 def finish_values(values: dict[str, Value]) -> dict[str, Value]:
     values = dict(values)
     values[TOTAL.uid] = consumption(values)
+    values[ESTIMATE.uid] = power_estimate(values)
+    # A power draw of 0 W with the compressor running is no reading: the pump
+    # does not report it, and the estimate stands in.
+    draw = f"{SOURCE_HUSDATA}:heatpump:C130"
+    if values.get(f"{SOURCE_HUSDATA}:heatpump:1A01") is True and values.get(draw) in (0, 0.0):
+        values[draw] = None
     if aux_copies_supplied(values):
         for idx in _AUX:
             values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = None

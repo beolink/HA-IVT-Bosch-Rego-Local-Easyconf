@@ -256,7 +256,10 @@ HUSDATA: dict[str, Candidates] = {
     "dhw_temp_top": ((_HP, "0009"),),
     "compressor_on": ((_HP, "1A01"),),
     "compressor_speed": ((_HP, "3108"), (_HP, "2108")),
-    "compressor_power": ((_HP, "C130"),),
+    # C130 where the pump measures its draw; else the estimate from its own
+    # counters (husdata.ESTIMATE), which C130 hands over to while it reads 0
+    # with the compressor running.
+    "compressor_power": ((_HP, "C130"), (_HP, "power_estimate")),
     "aux_heater_level": ((_HP, "3104"),),
     "brine_pump_speed": ((_HP, "3110"),),
     "circ_pump_speed": ((_HP, "3109"),),
