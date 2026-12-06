@@ -145,3 +145,51 @@ async def test_a_pump_that_reports_no_power_gets_the_estimate():
     rested = finish_values(resting)
     assert rested["husdata:heatpump:power_estimate"] == 0
     assert rested["husdata:heatpump:C130"] == 0
+
+
+async def test_the_controls_are_switches_on_by_default_with_names():
+    """The hot water program, the aux heater's permission and the four external
+    inputs, as the H66 on Berneborg's Rego 2000/3000 publishes them: on by
+    default from the first source, named in Swedish and English, the on/off
+    ones as switches."""
+    from custom_components.rego_local_easyconf.entity import platform_for_point
+    from custom_components.rego_local_easyconf.explanations import explain_point
+    from custom_components.rego_local_easyconf.names import default_on, name_for
+
+    broker = Broker(RECORDED)
+    source = HusdataMqttSource(PREFIX, broker.subscribe, broker.publish)
+    await source.async_info()
+    points = {p.key: p for p in await source.async_points()}
+    values = await source.async_read(list(points.values()))
+    controls = ("2213", "2215", "2233", "2234", "2235", "2236")
+    assert {k: platform_for_point(points[k]) for k in controls} == {
+        "2213": "number", "2215": "switch", "2233": "switch", "2234": "switch",
+        "2235": "switch", "2236": "switch"}
+    assert all(default_on(points[k], first_source=True) for k in controls)
+    assert not any(default_on(points[k], first_source=False) for k in controls)
+    # the rest of Husdata's own values stay off, as before
+    assert not default_on(points["0009"], first_source=True)
+    assert [name_for(points[k], "sv") for k in ("2213", "2215", "2233", "2236")] == [
+        "Varmvattenprogram", "Elpatron tillåten", "Extern styrning 1", "Extern styrning 4"]
+    assert name_for(points["2215"], "en") == "Immersion heater allowed"
+    assert "pumpens egen meny" in explain_point(points["2233"], "sv")
+    assert "immersion heater" in explain_point(points["2215"], "en")
+    # read as published: program 1, the heater not allowed, the inputs open
+    assert values["husdata:heatpump:2213"] == 1
+    assert values["husdata:heatpump:2215"] == 0
+    assert points["2215"].unit is None and points["2215"].minimum is None
+
+
+async def test_a_switch_writes_one_or_zero_and_reads_the_pump_back():
+    from custom_components.rego_local_easyconf.model import to_bool
+
+    broker = Broker(RECORDED)
+    source = HusdataMqttSource(PREFIX, broker.subscribe, broker.publish)
+    await source.async_info()
+    points = {p.key: p for p in await source.async_points()}
+    stored = await source.async_write(points["2233"], True)
+    assert broker.published[-1] == (f"{PREFIX}/SET/2233", "1")
+    assert to_bool(stored) is True
+    stored = await source.async_write(points["2233"], False)
+    assert broker.published[-1] == (f"{PREFIX}/SET/2233", "0")
+    assert to_bool(stored) is False

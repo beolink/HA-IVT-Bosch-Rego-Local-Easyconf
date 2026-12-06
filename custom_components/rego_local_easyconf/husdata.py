@@ -225,6 +225,22 @@ def aux_copies_supplied(values: dict[str, Value]) -> bool:
     return bool(known) and all(a == s for a, s in known) and any(a for a, _s in known)
 
 
+#: Settings (type 2) that are on or off although Husdata's list gives them as
+#: numbers: the aux heater's permission ("Add heat enabled" on a Rego 2000)
+#: and the Rego 2000/3000's four external inputs (EXT 1-4: the pump does
+#: what its own menu says an active input does). A setting the list ranges
+#: 0-1 counts too.
+ON_OFF_SETTINGS = frozenset({"2215", "2233", "2234", "2235", "2236"})
+
+
+def on_off(idx: str, meta: dict) -> bool:
+    if idx[:1] == "1":
+        return True
+    if idx[:1] != "2":
+        return False
+    return idx.upper() in ON_OFF_SETTINGS or (meta.get("min") == 0 and meta.get("max") == 1)
+
+
 def point_for(idx: str, meta: dict) -> Point:
     """The point of one variable ID, named and ranged from Husdata's list where it knows it."""
     digit = idx[:1]
@@ -232,22 +248,23 @@ def point_for(idx: str, meta: dict) -> Point:
     unit = meta.get("unit") or unit
     writable = len(idx) == 4 and idx[1] == "2"
     options = meta.get("options") or []
+    switch = on_off(idx, meta)
     return Point(
         source=SOURCE_HUSDATA,
         device="heatpump",
         key=idx,
         title=meta.get("name_en") or f"Husdata {idx}",
-        kind=BOOL if digit == "1" else NUMBER,
-        unit=None if digit == "1" else unit,
-        device_class=None if digit == "1" else device_class,
+        kind=BOOL if switch else NUMBER,
+        unit=None if switch else unit,
+        device_class=None if switch else device_class,
         state_class=(
             "total_increasing" if digit in ("5", "6") or idx in ("2C61",)
             else ("measurement" if digit in ("0", "3", "4", "9", "C") and not writable else None)
         ),
         writable=writable,
-        minimum=float(meta["min"]) if "min" in meta else (float(min(options)) if options else None),
-        maximum=float(meta["max"]) if "max" in meta else (float(max(options)) if options else None),
-        step=0.5 if unit == "°C" and writable else 1.0,
+        minimum=None if switch else (float(meta["min"]) if "min" in meta else (float(min(options)) if options else None)),
+        maximum=None if switch else (float(meta["max"]) if "max" in meta else (float(max(options)) if options else None)),
+        step=None if switch else (0.5 if unit == "°C" and writable else 1.0),
     )
 
 

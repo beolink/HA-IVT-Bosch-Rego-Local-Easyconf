@@ -137,6 +137,12 @@ lower source's own values are created switched off.
 
 Every entity carries `description`, `source`, `source_key` and `source_title`.
 
+**Husdata's controls**, on by default where Husdata is the first source:
+*Varmvattenprogram* (2213, a number), and as switches *Elpatron tillåten*
+(2215, whether the pump may use its immersion heater) and *Extern styrning
+1-4* (2233-2236, the Rego 2000/3000's external inputs, set as if closed).
+What a program number or an active input does is set in the pump's own menu.
+
 ### Heating mode
 
 A select, *Värmeläge* (*Heating mode*): `blocked`, `eco`, `normal`, `boost`,

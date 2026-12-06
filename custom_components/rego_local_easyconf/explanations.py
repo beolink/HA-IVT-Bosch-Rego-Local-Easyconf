@@ -181,10 +181,43 @@ def explain_role(role: str, language: str) -> str:
     return ""
 
 
+#: What Husdata's controls do, by variable ID, ahead of the source's own words.
+HUSDATA_TEXTS: dict[str, tuple[str, str]] = {
+    "2213": (
+        "Varmvattenprogrammet i pumpens styrning. Vad varje nummer betyder (och vilken "
+        "stopptemperatur det ger) bestäms av pumpens egen meny; börvärdet för varmvatten "
+        "visar vad programmet ger.",
+        "The hot water program in the pump's controller. What each number means (and the "
+        "stop temperature it gives) is set by the pump's own menu; the hot water setpoint "
+        "shows what the program gives.",
+    ),
+    "2215": (
+        "Om pumpen får använda elpatronen (tillsatsen). Av: pumpen värmer bara med "
+        "kompressorn, även när den inte räcker till.",
+        "Whether the pump may use its immersion heater (the aux heater). Off: the pump "
+        "heats with the compressor alone, even when it falls short.",
+    ),
+    **{
+        idx: (
+            f"Pumpens externa ingång {n}, satt som om den vore sluten. Vad pumpen gör då "
+            "(blockerar kompressor, tillsats eller varmvatten, sänker värmen ...) bestäms "
+            "under externa ingångar i pumpens egen meny; utan funktion där händer inget.",
+            f"The pump's external input {n}, set as if it were closed. What the pump then "
+            "does (blocks the compressor, the aux heater or hot water, lowers the heat ...) "
+            "is set under external inputs in the pump's own menu; with no function set "
+            "there, nothing happens.",
+        )
+        for n, idx in enumerate(("2233", "2234", "2235", "2236"), start=1)
+    },
+}
+
+
 def explain_point(point: Point, language: str) -> str:
     """Built from the source's own title and the glossary."""
     sv = language == "sv"
     parts: list[str] = []
+    if point.source == "husdata" and point.key in HUSDATA_TEXTS:
+        parts.append(HUSDATA_TEXTS[point.key][0 if sv else 1])
     match = _DESIGNATION.search(point.title)
     if match and match.group(1) in GLOSSARY:
         words = GLOSSARY[match.group(1)][0 if sv else 1]

@@ -13,6 +13,7 @@ point from its ``dhw.`` key with the second cylinder's "2" where there is one.
 
 from __future__ import annotations
 
+from .const import SOURCE_HUSDATA
 from .model import Point
 
 # (sv, en)
@@ -224,6 +225,17 @@ CIRCUIT: dict[str, tuple[str, str]] = {
     "dhwprio": ("VV-prioritet", "DHW priority"),
 }
 
+#: Husdata's own values by variable ID, where its English title is not the
+#: name a person looks for.
+HUSDATA: dict[str, tuple[str, str]] = {
+    "2213": ("Varmvattenprogram", "Hot water program"),
+    "2215": ("Elpatron tillåten", "Immersion heater allowed"),
+    "2233": ("Extern styrning 1", "External control 1"),
+    "2234": ("Extern styrning 2", "External control 2"),
+    "2235": ("Extern styrning 3", "External control 3"),
+    "2236": ("Extern styrning 4", "External control 4"),
+}
+
 DEVICES: dict[str, dict[str, tuple[str, str]]] = {
     "boiler": BOILER,
     "thermostat": THERMOSTAT,
@@ -245,6 +257,9 @@ DEFAULT_ON: dict[str, frozenset[str]] = {
     "mixer": frozenset(),
 }
 CIRCUIT_DEFAULT_ON = frozenset({"heatingtype", "controlmode", "baseflowtemp", "roominfluence", "modetype", "valvestatus", "summermode"})
+#: Husdata's controls an energy manager or a person reaches for: the hot
+#: water program, the aux heater's permission and the external inputs.
+HUSDATA_DEFAULT_ON = frozenset({"2213", "2215", "2233", "2234", "2235", "2236"})
 
 
 def _circuit_label(circuit: str, language: str) -> str:
@@ -258,6 +273,8 @@ def _circuit_label(circuit: str, language: str) -> str:
 def name_for(point: Point, language: str) -> str:
     """The short name of a point that plays no role."""
     index = 0 if language == "sv" else 1
+    if point.source == SOURCE_HUSDATA and point.key in HUSDATA:
+        return HUSDATA[point.key][index]
     table = DEVICES.get(point.device, {})
     if point.key in table:
         return table[point.key][index]
@@ -285,6 +302,8 @@ def _clean_title(point: Point) -> str:
 def default_on(point: Point, *, first_source: bool) -> bool:
     if not first_source:
         return False
+    if point.source == SOURCE_HUSDATA:
+        return point.key in HUSDATA_DEFAULT_ON
     if point.key in DEFAULT_ON.get(point.device, frozenset()):
         return True
     head, _, tail = point.key.partition(".")
