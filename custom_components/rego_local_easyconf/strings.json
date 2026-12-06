@@ -228,5 +228,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_not_taken": {
+      "message": "The pump did not take the change of {key} (asked {asked}): it still holds {held}. Husdata answers OK to anything; the pump may refuse the value, or it needs another connection (the external inputs need Husdata's EXT cable)."
+    }
   }
 }

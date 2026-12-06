@@ -172,7 +172,7 @@ async def test_the_controls_are_switches_on_by_default_with_names():
     assert [name_for(points[k], "sv") for k in ("2213", "2215", "2233", "2236")] == [
         "Varmvattenprogram", "Elpatron tillåten", "Extern styrning 1", "Extern styrning 4"]
     assert name_for(points["2215"], "en") == "Immersion heater allowed"
-    assert "pumpens egen meny" in explain_point(points["2233"], "sv")
+    assert "EXT-kabel" in explain_point(points["2233"], "sv")
     assert "immersion heater" in explain_point(points["2215"], "en")
     # read as published: program 1, the heater not allowed, the inputs open
     assert values["husdata:heatpump:2213"] == 1

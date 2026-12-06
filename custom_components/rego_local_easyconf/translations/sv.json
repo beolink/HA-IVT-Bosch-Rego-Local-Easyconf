@@ -228,5 +228,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_not_taken": {
+      "message": "Pumpen tog inte emot ändringen av {key} (begärt {asked}): den har kvar {held}. Husdata svarar OK på allt; pumpen kan vägra värdet, eller så behöver det kopplas på annat sätt (de externa ingångarna kräver Husdatas EXT-kabel)."
+    }
   }
 }

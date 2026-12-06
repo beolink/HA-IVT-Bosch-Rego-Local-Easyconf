@@ -26,9 +26,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, SOURCE_PRIORITY
+from .const import DOMAIN, SOURCE_HUSDATA, SOURCE_PRIORITY
 from .merge import Binding, bind, first_value, primary_point, priority, write_target
-from .model import Point, Source, SourceError, SourceInfo, Value, WriteRefused
+from .model import Point, Source, SourceError, SourceInfo, Value, WriteRefused, same_value
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -203,6 +203,7 @@ class RegoCoordinator(DataUpdateCoordinator[dict[str, Value]]):
         state = self.source(point.source)
         if state is None:
             raise HomeAssistantError(f"No source {point.source}")
+        before = self.values.get(point.uid)
         async with self._write_lock:
             try:
                 stored = await state.client.async_write(point, value)
@@ -210,6 +211,24 @@ class RegoCoordinator(DataUpdateCoordinator[dict[str, Value]]):
                 raise HomeAssistantError(str(err)) from err
             except SourceError as err:
                 raise HomeAssistantError(f"{state.kind}: {err}") from err
+        # Husdata answers "Ok" to anything well formed and the pump may still
+        # keep what it had (seen on a Rego 2000/3000: a hot water program of 0,
+        # the aux heater's permission, the external inputs without the EXT
+        # cable). A read-back that is what the pump held before, and not what
+        # was asked, is a write not taken; a pump that clamps to a new value
+        # has taken it.
+        if (
+            state.kind == SOURCE_HUSDATA
+            and stored is not None
+            and before is not None
+            and not same_value(point, stored, value)
+            and same_value(point, stored, before)
+        ):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_not_taken",
+                translation_placeholders={"key": point.key, "asked": str(value), "held": str(stored)},
+            )
         if stored is not None:
             if stored != value:
                 _LOGGER.info("%s written %s, the pump holds %s", point.uid, value, stored)

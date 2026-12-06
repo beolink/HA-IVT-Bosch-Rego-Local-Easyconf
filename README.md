@@ -142,6 +142,17 @@ Every entity carries `description`, `source`, `source_key` and `source_title`.
 (2215, whether the pump may use its immersion heater) and *Extern styrning
 1-4* (2233-2236, the Rego 2000/3000's external inputs, set as if closed).
 What a program number or an active input does is set in the pump's own menu.
+Tried on an exhaust-air pump with a Rego 2000/3000 and an H66 over MQTT: the
+program took 1 and 2 (0 was kept at 1), the immersion heater's permission
+stayed off, and the external inputs did not move: Husdata drives them through
+its EXT cable to the pump's terminals. *Extra varmvatten* (1231, the hot water
+boost) started a hot water charge that ran on to its stop temperature after
+the switch went off again.
+
+Husdata answers "Ok" to anything well formed, so a write the pump does not
+keep - the read-back is what it held before - is reported as an error
+instead of passing quietly. A value that moves to another platform between
+versions (a number become a switch) leaves no orphan entity behind.
 
 ### Heating mode
 

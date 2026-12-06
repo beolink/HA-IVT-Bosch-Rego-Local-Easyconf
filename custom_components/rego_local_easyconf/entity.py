@@ -248,6 +248,7 @@ def switch_on_new_defaults(coordinator: RegoCoordinator, platform: str, entities
     on again, one the user switched off is left alone.
     """
     registry = er.async_get(coordinator.hass)
+    drop_moved_points(coordinator, platform, entities, registry)
     for entity in entities:
         if not getattr(entity, "_attr_entity_registry_enabled_default", True):
             continue
@@ -255,3 +256,29 @@ def switch_on_new_defaults(coordinator: RegoCoordinator, platform: str, entities
         existing = registry.async_get(entity_id) if entity_id else None
         if existing is not None and existing.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
             registry.async_update_entity(entity_id, disabled_by=None)
+
+
+#: The platforms a source's own value can land on (platform_for_point).
+POINT_PLATFORMS = ("sensor", "number", "select", "switch", "binary_sensor")
+
+
+def drop_moved_points(coordinator: RegoCoordinator, platform: str, entities: list, registry=None) -> None:
+    """Remove the entity a value left behind on another platform.
+
+    A value can change platform between versions (0.2.2: Husdata's on/off
+    settings went from numbers to switches). Home Assistant keys an entity by
+    platform and unique id, so the old one would stay in the registry as an
+    orphan beside the new one. Only this installation's own entries go.
+    """
+    registry = registry or er.async_get(coordinator.hass)
+    entry_id = coordinator.config_entry.entry_id
+    for entity in entities:
+        if not isinstance(entity, PointEntity):
+            continue
+        for other in POINT_PLATFORMS:
+            if other == platform:
+                continue
+            old = registry.async_get_entity_id(other, DOMAIN, entity.unique_id)
+            existing = registry.async_get(old) if old else None
+            if existing is not None and existing.config_entry_id == entry_id:
+                registry.async_remove(old)

@@ -158,6 +158,17 @@ def to_number(value: Any) -> float | None:
     return None
 
 
+def same_value(point: Point, a: Any, b: Any) -> bool:
+    """Do two values of this point say the same: booleans as booleans, numbers
+    within half the point's step."""
+    if point.kind == BOOL:
+        return to_bool(a) == to_bool(b)
+    na, nb = to_number(a), to_number(b)
+    if na is not None and nb is not None:
+        return abs(na - nb) <= (point.step or 0.1) / 2 + 1e-9
+    return a == b
+
+
 def coerce(point: Point, value: Any) -> Value:
     """A raw value as the kind its point says it is; None when it is not one."""
     if value is None or value == "":

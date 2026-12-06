@@ -184,28 +184,31 @@ def explain_role(role: str, language: str) -> str:
 #: What Husdata's controls do, by variable ID, ahead of the source's own words.
 HUSDATA_TEXTS: dict[str, tuple[str, str]] = {
     "2213": (
-        "Varmvattenprogrammet i pumpens styrning. Vad varje nummer betyder (och vilken "
-        "stopptemperatur det ger) bestäms av pumpens egen meny; börvärdet för varmvatten "
-        "visar vad programmet ger.",
-        "The hot water program in the pump's controller. What each number means (and the "
-        "stop temperature it gives) is set by the pump's own menu; the hot water setpoint "
-        "shows what the program gives.",
+        "Varmvattenprogrammet i pumpens styrning. En Rego 2000/3000 tog emot 1 och 2 men "
+        "behöll 1 när 0 skrevs; vad numren betyder visar pumpens egen meny.",
+        "The hot water program in the pump's controller. A Rego 2000/3000 took 1 and 2 but "
+        "kept 1 when 0 was written; the pump's own menu shows what the numbers mean.",
     ),
     "2215": (
         "Om pumpen får använda elpatronen (tillsatsen). Av: pumpen värmer bara med "
-        "kompressorn, även när den inte räcker till.",
+        "kompressorn, även när den inte räcker till. En frånluftspump med Rego 2000/3000 "
+        "behöll av när på skrevs: pumpens egna inställningar kan låsa den.",
         "Whether the pump may use its immersion heater (the aux heater). Off: the pump "
-        "heats with the compressor alone, even when it falls short.",
+        "heats with the compressor alone, even when it falls short. An exhaust-air pump "
+        "with a Rego 2000/3000 kept it off when on was written: the pump's own settings "
+        "may lock it.",
     ),
     **{
         idx: (
-            f"Pumpens externa ingång {n}, satt som om den vore sluten. Vad pumpen gör då "
-            "(blockerar kompressor, tillsats eller varmvatten, sänker värmen ...) bestäms "
-            "under externa ingångar i pumpens egen meny; utan funktion där händer inget.",
-            f"The pump's external input {n}, set as if it were closed. What the pump then "
-            "does (blocks the compressor, the aux heater or hot water, lowers the heat ...) "
-            "is set under external inputs in the pump's own menu; with no function set "
-            "there, nothing happens.",
+            f"Pumpens externa ingång {n}, satt som om den vore sluten. Husdata styr ingången "
+            "genom sin EXT-kabel till pumpens plint för externa ingångar; utan kabeln tar "
+            "pumpen inte emot det. Vad pumpen gör (blockerar kompressor, tillsats eller "
+            "varmvatten, sänker värmen ...) bestäms under externa ingångar i pumpens meny.",
+            f"The pump's external input {n}, set as if it were closed. Husdata drives the "
+            "input through its EXT cable to the pump's external input terminals; without "
+            "the cable the pump does not take it. What the pump then does (blocks the "
+            "compressor, the aux heater or hot water, lowers the heat ...) is set under "
+            "external inputs in the pump's menu.",
         )
         for n, idx in enumerate(("2233", "2234", "2235", "2236"), start=1)
     },

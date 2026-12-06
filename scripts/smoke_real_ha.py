@@ -255,6 +255,19 @@ async def main() -> int:
             check(coordinator.last_update_success, "a poll after the writes")
             print(f"      the stand-in answered 429 {fake.busy} times")
 
+            # A value that moved platform between versions leaves no orphan behind.
+            moved = next(e for e in ours if e.domain == "switch" and "-emsesp:" in e.unique_id)
+            stale = registry.async_get_or_create(
+                "number", DOMAIN, moved.unique_id, config_entry=entry,
+                disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+            )
+            check(await hass.config_entries.async_reload(entry.entry_id), "reloads")
+            await hass.async_block_till_done()
+            check(
+                registry.async_get(stale.entity_id) is None and registry.async_get(moved.entity_id) is not None,
+                f"the old {stale.entity_id} of a value that is now {moved.entity_id} is removed",
+            )
+
             check(await hass.config_entries.async_unload(entry.entry_id), "unloads")
         await hass.async_stop(force=True)
     await fake.runner.cleanup()
