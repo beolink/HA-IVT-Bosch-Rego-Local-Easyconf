@@ -95,6 +95,13 @@ def ids() -> dict[str, Any]:
     return _IDS
 
 
+async def async_ids() -> dict[str, Any]:
+    """ids(), its file read on an executor the first time: never in the event loop."""
+    if _IDS is None:
+        await asyncio.get_running_loop().run_in_executor(None, ids)
+    return ids()
+
+
 def guess_controller(keys: set[str]) -> str | None:
     """The controller whose list shares the most IDs with what the interface sends."""
     best, score = None, 0
@@ -293,6 +300,7 @@ class HusdataSource:
         if not isinstance(data, dict):
             raise SourceError("Husdata's alldata is not a list of values; is the API switched on (API_ENABLED)?")
         keys = {str(k).upper() for k in data}
+        await async_ids()
         if self.controller is None:
             self.controller = guess_controller(keys)
             if self.info is not None and self.controller:

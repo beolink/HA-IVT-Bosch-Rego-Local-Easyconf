@@ -116,21 +116,36 @@ PROBES = {
 }
 
 
-async def async_identify(hass: HomeAssistant, host: str) -> Found | None:
+#: A host that answers on port 80 but is not recognised is asked once more
+#: after this pause. An H66 (firmware 360501) reset the first request on a
+#: fresh connection now and then (measured 2026-12-06): during the search every
+#: probe of it could land in that, and it was not found, while the same address
+#: typed in was.
+RETRY_AFTER_S = 1.0
+
+
+async def identify(session: aiohttp.ClientSession, host: str, *, retry: bool = True) -> Found | None:
     """What answers at ``host``, asked in the order the sources are preferred."""
-    session = async_get_clientsession(hass)
-    for kind in SOURCE_PRIORITY:
-        probe = PROBES.get(kind)
-        if probe is None:
-            continue
-        try:
-            found = await probe(session, host)
-        except Exception:  # one odd host must not end a sweep
-            _LOGGER.debug("Probing %s as %s failed", host, kind, exc_info=True)
-            found = None
-        if found is not None:
-            return found
+    for attempt in range(2 if retry else 1):
+        if attempt:
+            await asyncio.sleep(RETRY_AFTER_S)
+        for kind in SOURCE_PRIORITY:
+            probe = PROBES.get(kind)
+            if probe is None:
+                continue
+            try:
+                found = await probe(session, host)
+            except Exception:  # one odd host must not end a sweep
+                _LOGGER.debug("Probing %s as %s failed", host, kind, exc_info=True)
+                found = None
+            if found is not None:
+                return found
+        _LOGGER.debug("%s answers on port 80 but was not recognised%s", host, "; asking again" if not attempt else "")
     return None
+
+
+async def async_identify(hass: HomeAssistant, host: str) -> Found | None:
+    return await identify(async_get_clientsession(hass), host)
 
 
 async def async_candidate_hosts(hass: HomeAssistant) -> list[str]:

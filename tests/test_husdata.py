@@ -154,3 +154,30 @@ def test_h66_writes():
     assert encode("2202", 1, 0.1, times_ten=False, h66=True) == 1
     assert encode("0203", 21.5, 0.1, times_ten=False, h66=True) == 215
     assert encode("2202", 1, 0.1, times_ten=True, h66=True) == 10
+
+
+async def test_a_husdata_that_resets_the_first_requests_is_still_found():
+    """The H66 reset the first request on a fresh connection now and then; the search asks again."""
+    import json
+
+    import aiohttp
+
+    from custom_components.rego_local_easyconf import scanner
+
+    status = json.dumps({"status": {"Version": "360501", "H1ver": "10", "mac": "02000000a1b2"}, "config": {"API_ENABLED": "Read/Write"}})
+    alldata = json.dumps({"0007": 43, "0203": 190})
+
+    class Resetting(_Session):
+        def __init__(self):
+            super().__init__({"/api/status": (200, status), "/api/alldata": (200, alldata)})
+            self.resets = 4  # every probe of the first round
+
+        def get(self, url, timeout=None):
+            if self.resets:
+                self.resets -= 1
+                raise aiohttp.ClientOSError(54, "Connection reset by peer")
+            return super().get(url, timeout)
+
+    scanner.RETRY_AFTER_S = 0
+    found = await scanner.identify(Resetting(), "10.0.47.242")
+    assert found is not None and found.kind == "husdata" and not found.details.get("api_off")
