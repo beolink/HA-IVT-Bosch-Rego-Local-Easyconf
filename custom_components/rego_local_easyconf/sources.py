@@ -48,6 +48,10 @@ def build(hass: HomeAssistant, conf: dict[str, Any], on_tokens=None) -> Source:
             username=conf.get(CONF_USERNAME),
             password=conf.get(CONF_PASSWORD),
         )
+    if kind == SOURCE_HUSDATA and conf.get("transport") == "mqtt":
+        from .husdata_mqtt import for_hass
+
+        return for_hass(hass, conf["prefix"])
     if kind == SOURCE_HUSDATA:
         from .husdata import HusdataSource
 

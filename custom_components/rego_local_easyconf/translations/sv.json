@@ -82,6 +82,10 @@
         "data": {
           "brand": "Märke"
         }
+      },
+      "mqtt_confirm": {
+        "title": "Husdata via MQTT",
+        "description": "En Husdata-modul skickar sina värden på Home Assistants MQTT-broker under `{prefix}/`. Lägga till värmepumpen och läsa den därifrån? Värdena kommer i modulens egna enheter, och skrivningar går via `{prefix}/SET/` om MQTT_SUBS är på i modulen."
       }
     },
     "progress": {
@@ -92,7 +96,7 @@
       "invalid_auth": "Gatewayn godtog inte inloggningen.",
       "invalid_code": "Koden godtogs inte. En kod fungerar en gång och bara en kort stund: öppna den nya länken och försök igen.",
       "kind_present": "Pumpen har redan en källa av den sorten.",
-      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
+      "husdata_api_off": "Husdata-modulen svarar, men dess HTTP-API är avstängt, och den syns inte heller på Home Assistants MQTT-broker. Antingen: öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write, spara och starta om modulen. Eller: sätt upp Home Assistants MQTT-integration mot den broker modulen skickar till (Config → MQTT på modulen), så används MQTT i stället."
     },
     "abort": {
       "already_configured": "Redan inlagd.",
@@ -101,7 +105,7 @@
       "no_sources": "Inget att lägga till.",
       "homecom_login_expired": "Bosch HomeComs inloggning har gått ut. Logga in i Bosch HomeCom igen, eller logga in här på egen hand.",
       "cannot_connect": "Bosch-molnet svarade inte.",
-      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
+      "husdata_api_off": "Husdata-modulen svarar, men dess HTTP-API är avstängt, och den syns inte heller på Home Assistants MQTT-broker. Antingen: öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write, spara och starta om modulen. Eller: sätt upp Home Assistants MQTT-integration mot den broker modulen skickar till (Config → MQTT på modulen), så används MQTT i stället."
     }
   },
   "options": {
@@ -182,7 +186,7 @@
       "invalid_auth": "Gatewayn godtog inte inloggningen.",
       "invalid_code": "Koden godtogs inte. En kod fungerar en gång och bara en kort stund: öppna den nya länken och försök igen.",
       "kind_present": "Pumpen har redan en källa av den sorten.",
-      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
+      "husdata_api_off": "Husdata-modulen svarar, men dess HTTP-API är avstängt, och den syns inte heller på Home Assistants MQTT-broker. Antingen: öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write, spara och starta om modulen. Eller: sätt upp Home Assistants MQTT-integration mot den broker modulen skickar till (Config → MQTT på modulen), så används MQTT i stället."
     },
     "abort": {
       "already_configured": "Den källan är redan inlagd.",

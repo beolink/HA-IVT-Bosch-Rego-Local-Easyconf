@@ -225,6 +225,73 @@ def aux_copies_supplied(values: dict[str, Value]) -> bool:
     return bool(known) and all(a == s for a, s in known) and any(a for a, _s in known)
 
 
+def point_for(idx: str, meta: dict) -> Point:
+    """The point of one variable ID, named and ranged from Husdata's list where it knows it."""
+    digit = idx[:1]
+    _default, unit, device_class = TYPES.get(digit, (1.0, None, None))
+    unit = meta.get("unit") or unit
+    writable = len(idx) == 4 and idx[1] == "2"
+    options = meta.get("options") or []
+    return Point(
+        source=SOURCE_HUSDATA,
+        device="heatpump",
+        key=idx,
+        title=meta.get("name_en") or f"Husdata {idx}",
+        kind=BOOL if digit == "1" else NUMBER,
+        unit=None if digit == "1" else unit,
+        device_class=None if digit == "1" else device_class,
+        state_class=(
+            "total_increasing" if digit in ("5", "6") or idx in ("2C61",)
+            else ("measurement" if digit in ("0", "3", "4", "9", "C") and not writable else None)
+        ),
+        writable=writable,
+        minimum=float(meta["min"]) if "min" in meta else (float(min(options)) if options else None),
+        maximum=float(meta["max"]) if "max" in meta else (float(max(options)) if options else None),
+        step=0.5 if unit == "°C" and writable else 1.0,
+    )
+
+
+TOTAL = Point(SOURCE_HUSDATA, "heatpump", "5C54+5C57", "Compr. + aux consumption", NUMBER,
+              unit="kWh", device_class="energy", state_class="total_increasing")
+
+
+def consumption(values: dict[str, Value]) -> Value:
+    """Compressor plus aux heater consumption; the compressor's alone where the
+    aux counters only copy the supplied energy."""
+    a = values.get(f"{SOURCE_HUSDATA}:heatpump:5C54")
+    b = values.get(f"{SOURCE_HUSDATA}:heatpump:5C57")
+    if a is None:
+        return None
+    if b is None or aux_copies_supplied(values):
+        return round(float(a), 1)
+    return round(float(a) + float(b), 1)
+
+
+def finish(points: list[Point], values: dict[str, Value], keys: set[str]) -> tuple[list[Point], dict[str, Value]]:
+    """The points and first values of an installation, with the total consumption
+    beside them and no aux counters that only copy the supplied energy."""
+    if {"5C54", "5C57"} <= keys:
+        # Total consumption is the compressor's and the aux heater's together,
+        # as on the EMS bus; Husdata lists them apart.
+        points = [*points, TOTAL]
+    copies = aux_copies_supplied(values)
+    values = finish_values(values)
+    if copies:
+        points = [p for p in points if p.key not in _AUX]
+        for idx in _AUX:
+            values.pop(f"{SOURCE_HUSDATA}:heatpump:{idx}", None)
+    return points, values
+
+
+def finish_values(values: dict[str, Value]) -> dict[str, Value]:
+    values = dict(values)
+    values[TOTAL.uid] = consumption(values)
+    if aux_copies_supplied(values):
+        for idx in _AUX:
+            values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = None
+    return values
+
+
 class HusdataSource:
     kind = SOURCE_HUSDATA
     min_interval = 15.0
@@ -308,59 +375,16 @@ class HusdataSource:
         table = (ids().get(self.controller or "") or {}).get("ids", {})
         extra = (ids().get("H66") or {}).get("ids", {})
         points: list[Point] = []
-        self.initial_values = {}
+        values: dict[str, Value] = {}
         for idx in sorted(keys):
             meta = table.get(idx) or extra.get(idx) or {}
-            digit = idx[:1]
-            _default, unit, device_class = TYPES.get(digit, (1.0, None, None))
             scale = scale_for(idx, meta, self.variant)
             self._scales[idx] = scale
-            unit = meta.get("unit") or unit
-            writable = len(idx) == 4 and idx[1] == "2"
-            options = meta.get("options") or []
-            point = Point(
-                source=SOURCE_HUSDATA,
-                device="heatpump",
-                key=idx,
-                title=meta.get("name_en") or f"Husdata {idx}",
-                kind=BOOL if digit == "1" else NUMBER,
-                unit=None if digit == "1" else unit,
-                device_class=None if digit == "1" else device_class,
-                state_class=(
-                    "total_increasing" if digit in ("5", "6") or idx in ("2C61",)
-                    else ("measurement" if digit in ("0", "3", "4", "9", "C") and not writable else None)
-                ),
-                writable=writable,
-                minimum=float(meta["min"]) if "min" in meta else (float(min(options)) if options else None),
-                maximum=float(meta["max"]) if "max" in meta else (float(max(options)) if options else None),
-                step=0.5 if unit == "°C" and writable else 1.0,
-            )
+            point = point_for(idx, meta)
             points.append(point)
-            self.initial_values[point.uid] = decode(idx, data.get(idx, data.get(idx.lower())), scale, self.h66)
-        # Total consumption is the compressor's and the aux heater's together,
-        # as on the EMS bus; Husdata lists them apart.
-        if {"5C54", "5C57"} <= keys:
-            total = Point(SOURCE_HUSDATA, "heatpump", "5C54+5C57", "Compr. + aux consumption", NUMBER,
-                          unit="kWh", device_class="energy", state_class="total_increasing")
-            points.append(total)
-            self.initial_values[total.uid] = self._sum(self.initial_values)
-        if aux_copies_supplied(self.initial_values):
-            # No aux heater's counters behind them: no entities for them.
-            points = [p for p in points if p.key not in _AUX]
-            for idx in _AUX:
-                self.initial_values.pop(f"{SOURCE_HUSDATA}:heatpump:{idx}", None)
+            values[point.uid] = decode(idx, data.get(idx, data.get(idx.lower())), scale, self.h66)
+        points, self.initial_values = finish(points, values, keys)
         return points
-
-    def _sum(self, values: dict[str, Value]) -> Value:
-        """Compressor plus aux heater consumption; the compressor's alone where
-        the aux counters only copy the supplied energy."""
-        a = values.get(f"{SOURCE_HUSDATA}:heatpump:5C54")
-        b = values.get(f"{SOURCE_HUSDATA}:heatpump:5C57")
-        if a is None:
-            return None
-        if b is None or aux_copies_supplied(values):
-            return round(float(a), 1)
-        return round(float(a) + float(b), 1)
 
     async def async_read(self, points: list[Point]) -> dict[str, Value]:
         data = await self._get("/api/alldata")
@@ -373,11 +397,7 @@ class HusdataSource:
         values: dict[str, Value] = {}
         for idx, raw in upper.items():
             values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = decode(idx, raw, self._scales.get(idx), self.h66)
-        values[f"{SOURCE_HUSDATA}:heatpump:5C54+5C57"] = self._sum(values)
-        if aux_copies_supplied(values):
-            for idx in _AUX:
-                values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = None
-        return values
+        return finish_values(values)
 
     async def async_write(self, point: Point, value: Value) -> Value:
         if not point.writable:
@@ -410,15 +430,16 @@ async def probe(session: aiohttp.ClientSession, host: str):
     try:
         info = await source.async_info()
     except SourceError:
-        variant = await _web_page_variant(session, source.base)
-        if variant is None:
+        page = await _web_page(session, source.base)
+        if page is None:
             return None
+        variant, mac = page
         return Found(
             kind=SOURCE_HUSDATA,
             host=host,
             label=f"Husdata {variant} på {host}: API avstängt (API_ENABLED är OFF)",
-            unique_id=None,
-            details={"brand": "IVT", "api_off": True, "conf": {"variant": variant}},
+            unique_id=f"husdata-{mac}" if mac else None,
+            details={"brand": "IVT", "api_off": True, "mac": mac, "conf": {"variant": variant}},
         )
     try:
         points = await source.async_points()
@@ -436,8 +457,14 @@ async def probe(session: aiohttp.ClientSession, host: str):
 _TITLE = re.compile(r"<title>\s*Husdata\s+(H6\d)\s*</title>", re.IGNORECASE)
 
 
-async def _web_page_variant(session: aiohttp.ClientSession, base: str) -> str | None:
-    """"H60" or "H66" when the address serves Husdata's own web page."""
+_MAC = re.compile(r"Mac Address.{0,80}?([0-9a-fA-F]{12})", re.IGNORECASE | re.DOTALL)
+
+
+async def _web_page(session: aiohttp.ClientSession, base: str) -> tuple[str, str | None] | None:
+    """("H60" | "H66", MAC) when the address serves Husdata's own web page.
+
+    The H66's status page shows its MAC address ("Mac Address" then
+    ``8813bf64e964``), which is also the first part of its MQTT topics."""
     try:
         async with session.get(base + "/", timeout=TIMEOUT) as response:
             if response.status != 200:
@@ -446,4 +473,7 @@ async def _web_page_variant(session: aiohttp.ClientSession, base: str) -> str | 
     except (aiohttp.ClientError, TimeoutError):
         return None
     match = _TITLE.search(text[:4096])
-    return match.group(1).upper() if match else None
+    if not match:
+        return None
+    mac = _MAC.search(text)
+    return match.group(1).upper(), (mac.group(1).lower() if mac else None)

@@ -48,6 +48,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
     SOURCE_CLOUD,
     SOURCE_EMSESP,
+    SOURCE_HUSDATA,
     SOURCE_PRIORITY,
 )
 from .emsesp import EmsEspSource
@@ -60,7 +61,8 @@ _LOGGER = logging.getLogger(__name__)
 PASSWORD = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
 
 
-def _configured(hass, kind: str, host: str | None = None, device_id: str | None = None) -> bool:
+def _configured(hass, kind: str, host: str | None = None, device_id: str | None = None,
+                unique_id: str | None = None) -> bool:
     """Whether a source is already part of some installation."""
     for entry in hass.config_entries.async_entries(DOMAIN):
         for conf in entry.data.get(CONF_SOURCES, []):
@@ -70,7 +72,22 @@ def _configured(hass, kind: str, host: str | None = None, device_id: str | None 
                 return True
             if device_id is not None and str(conf.get(CONF_DEVICE_ID)) == str(device_id):
                 return True
+            if unique_id is not None and conf.get("unique_id") == unique_id:
+                return True
     return False
+
+
+async def _husdata_over_mqtt(hass, found: Found) -> dict[str, Any] | None:
+    """A Husdata whose API is off, reached over MQTT instead where it publishes there."""
+    from .husdata_mqtt import async_find_prefix
+
+    mac = found.details.get("mac")
+    if not mac:
+        return None
+    prefix = await async_find_prefix(hass, mac)
+    if prefix is None:
+        return None
+    return {CONF_KIND: SOURCE_HUSDATA, "transport": "mqtt", "prefix": prefix, "unique_id": f"husdata-{mac}"}
 
 
 async def _emsesp_token(hass, host: str, username: str, password: str, token: str) -> dict[str, Any]:
@@ -231,6 +248,7 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
         self._title: str | None = None
         self._scan_task = None
         self._cloud: dict[str, Any] | None = None
+        self._mqtt: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -266,9 +284,13 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
             picked = [f for f in self._found if f"{f.kind}@{f.host}" in chosen]
             if not picked:
                 return await self.async_step_nothing_found()
-            if any(f.details.get("api_off") for f in picked):
-                return self._found_form(errors={"base": "husdata_api_off"})
             for found in picked:
+                if found.details.get("api_off"):
+                    conf = await _husdata_over_mqtt(self.hass, found)
+                    if conf is None:
+                        return self._found_form(errors={"base": "husdata_api_off"})
+                    self._add_source(conf, found)
+                    continue
                 self._add_source({CONF_KIND: found.kind, CONF_HOST: found.host, **found.details.get("conf", {})}, found)
             return await self._async_next()
         return self._found_form()
@@ -326,7 +348,14 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
             if found is None:
                 errors["base"] = "cannot_connect"
             elif found.details.get("api_off"):
-                errors["base"] = "husdata_api_off"
+                conf = await _husdata_over_mqtt(self.hass, found)
+                if conf is None:
+                    errors["base"] = "husdata_api_off"
+                elif _configured(self.hass, SOURCE_HUSDATA, unique_id=conf["unique_id"]):
+                    return self.async_abort(reason="already_configured")
+                else:
+                    self._add_source(conf, found)
+                    return await self._async_next()
             elif _configured(self.hass, found.kind, host=found.host):
                 return self.async_abort(reason="already_configured")
             else:
@@ -398,6 +427,30 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
             self._add_source({CONF_KIND: found.kind, CONF_HOST: found.host, **found.details.get("conf", {})}, found)
             return await self._async_next()
         return self.async_show_form(step_id="discovery_confirm", description_placeholders={"label": found.label})
+
+    async def async_step_mqtt(self, discovery_info) -> ConfigFlowResult:
+        """A Husdata interface publishing on Home Assistant's MQTT broker (``<mac>/HP/0007``)."""
+        from .husdata_mqtt import mac_of, prefix_of
+
+        prefix = prefix_of(getattr(discovery_info, "topic", ""))
+        if prefix is None:
+            return self.async_abort(reason="not_supported")
+        unique = f"husdata-{mac_of(prefix)}"
+        await self.async_set_unique_id(unique)
+        self._abort_if_unique_id_configured()
+        if _configured(self.hass, SOURCE_HUSDATA, unique_id=unique):
+            return self.async_abort(reason="already_configured")
+        self._mqtt = {CONF_KIND: SOURCE_HUSDATA, "transport": "mqtt", "prefix": prefix, "unique_id": unique}
+        self.context["title_placeholders"] = {"name": f"Husdata (MQTT {prefix})"}
+        return await self.async_step_mqtt_confirm()
+
+    async def async_step_mqtt_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._add_source(dict(self._mqtt))
+            if not self._title:
+                self._title = "IVT värmepump" if self.hass.config.language.startswith("sv") else "IVT heat pump"
+            return await self._async_next()
+        return self.async_show_form(step_id="mqtt_confirm", description_placeholders={"prefix": self._mqtt["prefix"]})
 
     # -- the cloud ------------------------------------------------------------
 
@@ -481,14 +534,20 @@ class RegoOptionsFlow(_CloudLogin, OptionsFlow):
         if user_input is not None:
             found = await async_identify(self.hass, user_input[CONF_HOST].strip())
             sources = self._sources()
+            mqtt_conf = None
+            if found is not None and found.details.get("api_off"):
+                mqtt_conf = await _husdata_over_mqtt(self.hass, found)
             if found is None:
                 errors["base"] = "cannot_connect"
-            elif found.details.get("api_off"):
+            elif found.details.get("api_off") and mqtt_conf is None:
                 errors["base"] = "husdata_api_off"
-            elif _configured(self.hass, found.kind, host=found.host):
-                return self.async_abort(reason="already_configured")
             elif any(s[CONF_KIND] == found.kind for s in sources):
                 errors["base"] = "kind_present"
+            elif mqtt_conf is not None:
+                sources.append(mqtt_conf)
+                return self._save_sources(sources)
+            elif _configured(self.hass, found.kind, host=found.host):
+                return self.async_abort(reason="already_configured")
             else:
                 sources.append({CONF_KIND: found.kind, CONF_HOST: found.host, **found.details.get("conf", {})})
                 return self._save_sources(sources)

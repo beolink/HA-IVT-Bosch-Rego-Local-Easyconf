@@ -82,6 +82,10 @@
         "data": {
           "brand": "Brand"
         }
+      },
+      "mqtt_confirm": {
+        "title": "Husdata via MQTT",
+        "description": "A Husdata interface publishes its values on Home Assistant's MQTT broker under `{prefix}/`. Add the heat pump and read it from there? The values come in the interface's own units, and writes go through `{prefix}/SET/` when MQTT_SUBS is on in the interface."
       }
     },
     "progress": {
@@ -92,7 +96,7 @@
       "invalid_auth": "The gateway refused the login.",
       "invalid_code": "The code was refused. Codes are single use and expire quickly: open the new link and try again.",
       "kind_present": "This pump already has a source of that kind.",
-      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
+      "husdata_api_off": "The Husdata interface answers, but its HTTP API is switched off, and it is not on Home Assistant's MQTT broker either. Either open its web page, Config → API & Webhooks, set API_ENABLED to Read/Write, save and restart the interface; or set up Home Assistant's MQTT integration with the broker the interface publishes to (Config → MQTT on the interface), and MQTT is used instead."
     },
     "abort": {
       "already_configured": "Already set up.",
@@ -101,7 +105,7 @@
       "no_sources": "Nothing to set up.",
       "homecom_login_expired": "Bosch HomeCom's login has expired. Log in to Bosch HomeCom again, or log in here on its own.",
       "cannot_connect": "Bosch's cloud did not answer.",
-      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
+      "husdata_api_off": "The Husdata interface answers, but its HTTP API is switched off, and it is not on Home Assistant's MQTT broker either. Either open its web page, Config → API & Webhooks, set API_ENABLED to Read/Write, save and restart the interface; or set up Home Assistant's MQTT integration with the broker the interface publishes to (Config → MQTT on the interface), and MQTT is used instead."
     }
   },
   "options": {
@@ -182,7 +186,7 @@
       "invalid_auth": "The gateway refused the login.",
       "invalid_code": "The code was refused. Codes are single use and expire quickly: open the new link and try again.",
       "kind_present": "This pump already has a source of that kind.",
-      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
+      "husdata_api_off": "The Husdata interface answers, but its HTTP API is switched off, and it is not on Home Assistant's MQTT broker either. Either open its web page, Config → API & Webhooks, set API_ENABLED to Read/Write, save and restart the interface; or set up Home Assistant's MQTT integration with the broker the interface publishes to (Config → MQTT on the interface), and MQTT is used instead."
     },
     "abort": {
       "already_configured": "That source is already set up.",

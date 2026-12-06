@@ -71,6 +71,17 @@ between firmware versions (the points are the IDs the interface actually
 sends). Every write is read back, because Husdata answers "Ok" to anything
 well formed.
 
+### Husdata over MQTT
+
+A Husdata interface with its HTTP API switched off but MQTT on - publishing to
+the broker Home Assistant's MQTT integration uses - is read over MQTT instead:
+found on its own by its topic `<mac>/HP/0007`, or when the search or a typed-in
+address finds it with its API off. The values come in the interface's own units
+and are pushed on change (and every `MQTT_PUBALL` minutes), so none of the HTTP
+API's scaling questions apply; writes go to `<mac>/HP/SET/<id>` and need
+`MQTT_SUBS` on in the interface. Measured on an H66 (firmware 360501) on a Rego
+2000/3000, whose retained messages are the test fixture.
+
 ### The cloud
 
 SingleKey ID only accepts the Bosch app's own redirect, so the browser cannot
