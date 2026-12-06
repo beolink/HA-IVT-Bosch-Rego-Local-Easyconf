@@ -12,8 +12,8 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-import pytest
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
 from custom_components.rego_local_easyconf.coordinator import RegoCoordinator
 from custom_components.rego_local_easyconf.model import BOOL, NUMBER, Point, same_value
