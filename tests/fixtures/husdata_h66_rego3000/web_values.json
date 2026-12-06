@@ -1,0 +1,282 @@
+{
+ "0002": {
+  "name": "Radiator Forward",
+  "value": 25.4,
+  "unit": "C"
+ },
+ "0003": {
+  "name": "Heat carrier Return",
+  "value": 24.5,
+  "unit": "C"
+ },
+ "0004": {
+  "name": "Heat carrier Forwrd",
+  "value": 33.9,
+  "unit": "C"
+ },
+ "0005": {
+  "name": "Brine in/Evaporator",
+  "value": 5.5,
+  "unit": "C"
+ },
+ "0006": {
+  "name": "Brine out/Condenser",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0007": {
+  "name": "Outdoor",
+  "value": 4.3,
+  "unit": "C"
+ },
+ "0008": {
+  "name": "Indoor",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0021": {
+  "name": "Indoor 2",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0009": {
+  "name": "Warm water 1 / Top",
+  "value": 62.7,
+  "unit": "C"
+ },
+ "000A": {
+  "name": "Warm water 2 / Mid",
+  "value": 54.6,
+  "unit": "C"
+ },
+ "000B": {
+  "name": "Hot gas",
+  "value": 64.7,
+  "unit": "C"
+ },
+ "000C": {
+  "name": "Suction gas",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "000E": {
+  "name": "Air intake",
+  "value": 21.6,
+  "unit": "C"
+ },
+ "0014": {
+  "name": "Compressor",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0020": {
+  "name": "Radiator Forward 2",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0011": {
+  "name": "Pool",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "0A10": {
+  "name": "Drain Pan",
+  "value": 0.0,
+  "unit": "C"
+ },
+ "9112": {
+  "name": "Compressor power",
+  "value": 0.0,
+  "unit": "kW"
+ },
+ "0107": {
+  "name": "Heating setpoint",
+  "value": 25.0,
+  "unit": "C"
+ },
+ "0111": {
+  "name": "Warm water setpoint",
+  "value": 60.0,
+  "unit": "C"
+ },
+ "2A08": {
+  "name": "Switch valve 2",
+  "value": 0.0,
+  "unit": null
+ },
+ "BA91": {
+  "name": "Alarm Code",
+  "value": 0.0,
+  "unit": null
+ },
+ "2201": {
+  "name": "Operating mode",
+  "value": 0.0,
+  "unit": null
+ },
+ "2202": {
+  "name": "Operating mode 2",
+  "value": 1.0,
+  "unit": null
+ },
+ "0203": {
+  "name": "Room temp setpoint",
+  "value": 19.0,
+  "unit": "C"
+ },
+ "2204": {
+  "name": "Room sensor influence",
+  "value": 0.0,
+  "unit": null
+ },
+ "0220": {
+  "name": "Room temp setpoint 2",
+  "value": 30.0,
+  "unit": "C"
+ },
+ "0206": {
+  "name": "Heat set 2, CurveR",
+  "value": 55.0,
+  "unit": "C"
+ },
+ "0222": {
+  "name": "Heat set 1, CurveL 2",
+  "value": 21.0,
+  "unit": "C"
+ },
+ "0223": {
+  "name": "Heat set 2, CurveR 2",
+  "value": 15.0,
+  "unit": "C"
+ },
+ "0214": {
+  "name": "Cooling temp setpoint",
+  "value": 22.0,
+  "unit": "C"
+ },
+ "1231": {
+  "name": "Extra Warm Water Stat",
+  "value": 0.0,
+  "unit": null
+ },
+ "2213": {
+  "name": "Warm Water program",
+  "value": 1.0,
+  "unit": null
+ },
+ "2215": {
+  "name": "Elect. heater switch",
+  "value": 0.0,
+  "unit": null
+ },
+ "321A": {
+  "name": "Fan speed",
+  "value": 65.0,
+  "unit": "%"
+ },
+ "2227": {
+  "name": "Limit compressor",
+  "value": 0.0,
+  "unit": null
+ },
+ "2228": {
+  "name": "Limit Auxiliary heat",
+  "value": 0.0,
+  "unit": null
+ },
+ "2229": {
+  "name": "Limit Hot Water",
+  "value": 0.0,
+  "unit": null
+ },
+ "2233": {
+  "name": "External control",
+  "value": 0.0,
+  "unit": null
+ },
+ "2234": {
+  "name": "External control 2",
+  "value": 0.0,
+  "unit": null
+ },
+ "2235": {
+  "name": "External control 3",
+  "value": 0.0,
+  "unit": null
+ },
+ "2236": {
+  "name": "External control 4",
+  "value": 0.0,
+  "unit": null
+ },
+ "6C50": {
+  "name": "Total op. time",
+  "value": 55231.0,
+  "unit": "h"
+ },
+ "5C51": {
+  "name": "Supp energy tot",
+  "value": 24028.0,
+  "unit": "kWh"
+ },
+ "5C52": {
+  "name": "Supp energy heating",
+  "value": 16253.0,
+  "unit": "kWh"
+ },
+ "5C53": {
+  "name": "Supp energy hotwater",
+  "value": 7766.0,
+  "unit": "kWh"
+ },
+ "5C54": {
+  "name": "Compr. consump. tot",
+  "value": 12236.0,
+  "unit": "kWh"
+ },
+ "5C55": {
+  "name": "Compr. cons. heating",
+  "value": 8320.0,
+  "unit": "kWh"
+ },
+ "5C56": {
+  "name": "Compr. cons. hotwat",
+  "value": 3908.0,
+  "unit": "kWh"
+ },
+ "5C57": {
+  "name": "Aux consumption tot",
+  "value": 24028.0,
+  "unit": "kWh"
+ },
+ "5C58": {
+  "name": "Aux cons. heating",
+  "value": 16253.0,
+  "unit": "kWh"
+ },
+ "5C59": {
+  "name": "Aux cons. hot water",
+  "value": 7766.0,
+  "unit": "kWh"
+ },
+ "6C60": {
+  "name": "Compr. Runtime",
+  "value": 34219.0,
+  "unit": "h"
+ },
+ "2C61": {
+  "name": "Compr. Starts",
+  "value": 5913.0,
+  "unit": null
+ },
+ "CFAA": {
+  "name": "Power consumption",
+  "value": 0.0,
+  "unit": "Watt"
+ },
+ "5FAB": {
+  "name": "Accumulated consumption",
+  "value": 0.0,
+  "unit": "kWh"
+ }
+}

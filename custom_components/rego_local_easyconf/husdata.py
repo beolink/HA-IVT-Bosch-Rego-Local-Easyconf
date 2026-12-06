@@ -115,17 +115,52 @@ def controller_from_status(status: dict[str, Any]) -> str | None:
 
 
 def firmware_of(status: dict[str, Any]) -> tuple[str, str | None]:
-    """("H60" | "H66", firmware) from /api/status."""
+    """("H60" | "H66", firmware) from /api/status.
+
+    The H60 names its firmware ``H60ver``. The H66 (360501, measured) says
+    ``Version``, which Husdata's documentation does not show."""
     inner = status.get("status") or {}
     for key, value in inner.items():
         match = re.fullmatch(r"(H6\d)ver", str(key), re.IGNORECASE)
         if match:
             return match.group(1).upper(), str(value)
+    if inner.get("Version") is not None:
+        return "H66", str(inner["Version"])
     return "H60", None
 
 
-def decode(idx: str, raw: Any, scale: float | None) -> Value:
-    """A raw alldata value as what it measures."""
+#: The value types an H66 sends multiplied by ten. Measured on an H66
+#: (firmware 360501, Rego 2000/3000) against its own web page on 2026-12-06:
+#: temperatures (0), numbers and modes (2: operating mode 1 came as 10,
+#: compressor starts 5913 as 59130), percent (3), kWh (5), hours (6: 55231 h
+#: as 552310) and kW (9). Amperes (4), minutes (7) and degree minutes (8) did
+#: not occur there and are taken to follow the rest.
+H66_TENTHS = frozenset("023456789")
+
+
+def scale_for(idx: str, meta: dict, variant: str | None) -> float:
+    """What a raw value is multiplied by: per Husdata's list on the H60, a tenth
+    for every numeric type on the H66."""
+    digit = idx[:1].upper()
+    if variant == "H66":
+        return 0.1 if digit in H66_TENTHS else 1.0
+    if meta.get("scale") is not None:
+        return float(meta["scale"])
+    return TYPES.get(digit, (1.0, None, None))[0]
+
+
+def write_right(api_enabled: str) -> bool:
+    """Whether API_ENABLED lets the API write: ``2`` in the documentation,
+    ``Read/Write`` on the H66 (measured); empty where the firmware omits it."""
+    return api_enabled.strip().lower() in ("2", "read/write", "rw", "")
+
+
+def decode(idx: str, raw: Any, scale: float | None, h66: bool = False) -> Value:
+    """A raw alldata value as what it measures.
+
+    The H60 sends 16-bit words, a negative temperature as 65218 for -31.8 °C.
+    The H66 sends plain integers - 552310 for 55231 h, which no 16-bit word
+    holds - so its values are never folded."""
     if raw is None:
         return None
     try:
@@ -136,7 +171,7 @@ def decode(idx: str, raw: Any, scale: float | None) -> Value:
         except (TypeError, ValueError):
             return None
     digit = idx[:1].upper()
-    if digit in SIGNED and 32768 <= number <= 65535:
+    if not h66 and digit in SIGNED and 32768 <= number <= 65535:
         number -= 65536
     if number in SENTINELS_RAW:
         return None
@@ -149,14 +184,38 @@ def decode(idx: str, raw: Any, scale: float | None) -> Value:
     return value
 
 
-def encode(idx: str, value: Value, scale: float | None, times_ten: bool) -> int:
-    """The val= of a write: x10 on H66 360702+, the raw value before."""
+def encode(idx: str, value: Value, scale: float | None, times_ten: bool, h66: bool = False) -> int:
+    """The val= of a write.
+
+    H66 360702 and later take every value x10, modes included ("mode 2 is now
+    also set as 20", Husdata's release notes). Earlier H66 firmware takes a
+    mode or number (type 2) as it is and the rest x10. The H60 takes the raw
+    value its list gives."""
     if idx[:1] == "1":
         return 1 if to_bool(value) else 0
     number = float(value)  # type: ignore[arg-type]
     if times_ten:
         return round(number * 10)
+    if h66:
+        return round(number) if idx[:1] == "2" else round(number * 10)
     return round(number / (scale or 1.0))
+
+
+_AUX = ("5C57", "5C58", "5C59")
+_SUPPLIED = ("5C51", "5C52", "5C53")
+
+
+def aux_copies_supplied(values: dict[str, Value]) -> bool:
+    """True when the aux heater's three counters equal the supplied energy's.
+
+    On an H66 on a Rego 2000/3000 (measured 2026-12-06) 5C57-5C59 read exactly
+    5C51-5C53: 24028, 16253 and 7766 kWh. Added to the compressor's 12236 kWh
+    that gave a coefficient of performance of 0.66 instead of 1.96. Counters
+    that copy another to the kilowatt hour are no aux heater's."""
+    pairs = [(values.get(f"{SOURCE_HUSDATA}:heatpump:{a}"), values.get(f"{SOURCE_HUSDATA}:heatpump:{s}"))
+             for a, s in zip(_AUX, _SUPPLIED, strict=True)]
+    known = [(a, s) for a, s in pairs if a is not None and s is not None]
+    return bool(known) and all(a == s for a, s in known) and any(a for a, _s in known)
 
 
 class HusdataSource:
@@ -194,6 +253,10 @@ class HusdataSource:
             raise SourceError(f"Husdata at {self.host} answered {path} with {text[:60]!r}") from err
 
     @property
+    def h66(self) -> bool:
+        return self.variant == "H66"
+
+    @property
     def times_ten(self) -> bool:
         if self.variant != "H66" or not self.firmware:
             return False
@@ -221,7 +284,7 @@ class HusdataSource:
             devices=[DeviceDescription(key="heatpump", name=CONTROLLERS.get(self.controller or "", "IVT"), kind="heatpump",
                                        model=CONTROLLERS.get(self.controller or ""), brand="IVT")],
             extra={"api_enabled": api, "controller": self.controller, "mac": mac},
-            can_write=api in ("2", ""),
+            can_write=write_right(api),
         )
         return self.info
 
@@ -241,9 +304,8 @@ class HusdataSource:
         for idx in sorted(keys):
             meta = table.get(idx) or extra.get(idx) or {}
             digit = idx[:1]
-            scale, unit, device_class = TYPES.get(digit, (1.0, None, None))
-            if "scale" in meta:
-                scale = meta["scale"]
+            _default, unit, device_class = TYPES.get(digit, (1.0, None, None))
+            scale = scale_for(idx, meta, self.variant)
             self._scales[idx] = scale
             unit = meta.get("unit") or unit
             writable = len(idx) == 4 and idx[1] == "2"
@@ -266,7 +328,7 @@ class HusdataSource:
                 step=0.5 if unit == "°C" and writable else 1.0,
             )
             points.append(point)
-            self.initial_values[point.uid] = decode(idx, data.get(idx, data.get(idx.lower())), scale)
+            self.initial_values[point.uid] = decode(idx, data.get(idx, data.get(idx.lower())), scale, self.h66)
         # Total consumption is the compressor's and the aux heater's together,
         # as on the EMS bus; Husdata lists them apart.
         if {"5C54", "5C57"} <= keys:
@@ -274,12 +336,23 @@ class HusdataSource:
                           unit="kWh", device_class="energy", state_class="total_increasing")
             points.append(total)
             self.initial_values[total.uid] = self._sum(self.initial_values)
+        if aux_copies_supplied(self.initial_values):
+            # No aux heater's counters behind them: no entities for them.
+            points = [p for p in points if p.key not in _AUX]
+            for idx in _AUX:
+                self.initial_values.pop(f"{SOURCE_HUSDATA}:heatpump:{idx}", None)
         return points
 
     def _sum(self, values: dict[str, Value]) -> Value:
+        """Compressor plus aux heater consumption; the compressor's alone where
+        the aux counters only copy the supplied energy."""
         a = values.get(f"{SOURCE_HUSDATA}:heatpump:5C54")
         b = values.get(f"{SOURCE_HUSDATA}:heatpump:5C57")
-        return None if a is None or b is None else round(float(a) + float(b), 1)
+        if a is None:
+            return None
+        if b is None or aux_copies_supplied(values):
+            return round(float(a), 1)
+        return round(float(a) + float(b), 1)
 
     async def async_read(self, points: list[Point]) -> dict[str, Value]:
         data = await self._get("/api/alldata")
@@ -291,14 +364,17 @@ class HusdataSource:
             raise SourceError("Husdata sent only zeros (restarting?)")
         values: dict[str, Value] = {}
         for idx, raw in upper.items():
-            values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = decode(idx, raw, self._scales.get(idx))
+            values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = decode(idx, raw, self._scales.get(idx), self.h66)
         values[f"{SOURCE_HUSDATA}:heatpump:5C54+5C57"] = self._sum(values)
+        if aux_copies_supplied(values):
+            for idx in _AUX:
+                values[f"{SOURCE_HUSDATA}:heatpump:{idx}"] = None
         return values
 
     async def async_write(self, point: Point, value: Value) -> Value:
         if not point.writable:
             raise WriteRefused(f"{point.key} cannot be written")
-        val = encode(point.key, value, self._scales.get(point.key), self.times_ten)
+        val = encode(point.key, value, self._scales.get(point.key), self.times_ten, self.h66)
         answer = await self._get(f"/api/set?idx={point.key}&val={val}")
         if isinstance(answer, dict) and str(answer.get("response", "")).lower() not in ("ok", ""):
             raise WriteRefused(f"Husdata refused {point.key}={val}: {answer.get('response')}")
