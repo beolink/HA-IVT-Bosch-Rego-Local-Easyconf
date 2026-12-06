@@ -91,7 +91,8 @@
       "cannot_connect": "Inget svarade där som EMS-ESP eller Husdata.",
       "invalid_auth": "Gatewayn godtog inte inloggningen.",
       "invalid_code": "Koden godtogs inte. En kod fungerar en gång och bara en kort stund: öppna den nya länken och försök igen.",
-      "kind_present": "Pumpen har redan en källa av den sorten."
+      "kind_present": "Pumpen har redan en källa av den sorten.",
+      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
     },
     "abort": {
       "already_configured": "Redan inlagd.",
@@ -99,7 +100,8 @@
       "no_gateways": "Kontot har ingen gateway. Slutför parkopplingen av K30/K40 i appen först.",
       "no_sources": "Inget att lägga till.",
       "homecom_login_expired": "Bosch HomeComs inloggning har gått ut. Logga in i Bosch HomeCom igen, eller logga in här på egen hand.",
-      "cannot_connect": "Bosch-molnet svarade inte."
+      "cannot_connect": "Bosch-molnet svarade inte.",
+      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
     }
   },
   "options": {
@@ -179,7 +181,8 @@
       "cannot_connect": "Inget svarade där som EMS-ESP eller Husdata.",
       "invalid_auth": "Gatewayn godtog inte inloggningen.",
       "invalid_code": "Koden godtogs inte. En kod fungerar en gång och bara en kort stund: öppna den nya länken och försök igen.",
-      "kind_present": "Pumpen har redan en källa av den sorten."
+      "kind_present": "Pumpen har redan en källa av den sorten.",
+      "husdata_api_off": "Husdata-modulen svarar, men dess API är avstängt. Öppna modulens webbsida, Config → API & Webhooks, sätt API_ENABLED till Read/Write (Readonly om den bara ska läsas), spara och starta om modulen. Försök sedan igen."
     },
     "abort": {
       "already_configured": "Den källan är redan inlagd.",

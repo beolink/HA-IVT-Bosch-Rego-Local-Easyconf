@@ -311,27 +311,55 @@ class HusdataSource:
 
 
 async def probe(session: aiohttp.ClientSession, host: str):
-    """A Found for a Husdata interface at ``host`` whose API answers, else None."""
+    """A Found for a Husdata interface at ``host``, else None.
+
+    A Husdata whose API is switched off (``API_ENABLED`` OFF, the factory
+    setting) answers 404 to every ``/api/`` address while its web page is
+    there, titled "Husdata H66". Seen on an H66 (firmware 360501, Rego
+    2000/3000) that sent everything over MQTT instead: the setup said nothing
+    answered, which was not true. It is found by that page and marked
+    ``api_off``, so the flow can say which setting to change.
+    """
     from .scanner import Found
 
     source = HusdataSource(session, host)
     try:
         info = await source.async_info()
     except SourceError:
-        return None
+        variant = await _web_page_variant(session, source.base)
+        if variant is None:
+            return None
+        return Found(
+            kind=SOURCE_HUSDATA,
+            host=host,
+            label=f"Husdata {variant} på {host}: API avstängt (API_ENABLED är OFF)",
+            unique_id=None,
+            details={"brand": "IVT", "api_off": True, "conf": {"variant": variant}},
+        )
     try:
         points = await source.async_points()
     except SourceError:
         points = []
     controller = CONTROLLERS.get(source.controller or "", "IVT")
     label = f"Husdata {source.variant} {source.firmware or ''} på {host}: {controller}".replace("  ", " ")
+    details = {"brand": "IVT", "controller": source.controller, "conf": {"variant": source.variant}}
     if not points:
-        label += " (API avstängt? Sätt API_ENABLED=2)"
-    return Found(
-        kind=SOURCE_HUSDATA,
-        host=host,
-        label=label,
-        unique_id=info.unique_id,
-        details={"brand": "IVT", "controller": source.controller, "conf": {"variant": source.variant}},
-    )
+        label += " (API avstängt? Sätt API_ENABLED till Read/Write)"
+        details["api_off"] = True
+    return Found(kind=SOURCE_HUSDATA, host=host, label=label, unique_id=info.unique_id, details=details)
 
+
+_TITLE = re.compile(r"<title>\s*Husdata\s+(H6\d)\s*</title>", re.IGNORECASE)
+
+
+async def _web_page_variant(session: aiohttp.ClientSession, base: str) -> str | None:
+    """"H60" or "H66" when the address serves Husdata's own web page."""
+    try:
+        async with session.get(base + "/", timeout=TIMEOUT) as response:
+            if response.status != 200:
+                return None
+            text = await response.text(errors="replace")
+    except (aiohttp.ClientError, TimeoutError):
+        return None
+    match = _TITLE.search(text[:4096])
+    return match.group(1).upper() if match else None

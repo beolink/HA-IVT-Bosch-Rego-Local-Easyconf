@@ -266,13 +266,18 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
             picked = [f for f in self._found if f"{f.kind}@{f.host}" in chosen]
             if not picked:
                 return await self.async_step_nothing_found()
+            if any(f.details.get("api_off") for f in picked):
+                return self._found_form(errors={"base": "husdata_api_off"})
             for found in picked:
                 self._add_source({CONF_KIND: found.kind, CONF_HOST: found.host, **found.details.get("conf", {})}, found)
             return await self._async_next()
+        return self._found_form()
+
+    def _found_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
         options = [selector.SelectOptionDict(value=f"{f.kind}@{f.host}", label=f.label) for f in self._found]
         default, kinds = [], set()
         for f in self._found:
-            if f.kind not in kinds:
+            if f.kind not in kinds and not f.details.get("api_off"):
                 default.append(f"{f.kind}@{f.host}")
                 kinds.add(f.kind)
         return self.async_show_form(
@@ -285,6 +290,7 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
                 }
             ),
             description_placeholders={"count": str(len(self._found))},
+            errors=errors or {},
         )
 
     def _add_source(self, conf: dict[str, Any], found: Found | None = None) -> None:
@@ -319,6 +325,8 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
             found = await async_identify(self.hass, host)
             if found is None:
                 errors["base"] = "cannot_connect"
+            elif found.details.get("api_off"):
+                errors["base"] = "husdata_api_off"
             elif _configured(self.hass, found.kind, host=found.host):
                 return self.async_abort(reason="already_configured")
             else:
@@ -373,6 +381,8 @@ class RegoConfigFlow(_CloudLogin, ConfigFlow, domain=DOMAIN):
         found = await async_identify(self.hass, host)
         if found is None:
             return self.async_abort(reason="not_supported")
+        if found.details.get("api_off"):
+            return self.async_abort(reason="husdata_api_off")
         if _configured(self.hass, found.kind, host=found.host):
             return self.async_abort(reason="already_configured")
         if found.unique_id:
@@ -473,6 +483,8 @@ class RegoOptionsFlow(_CloudLogin, OptionsFlow):
             sources = self._sources()
             if found is None:
                 errors["base"] = "cannot_connect"
+            elif found.details.get("api_off"):
+                errors["base"] = "husdata_api_off"
             elif _configured(self.hass, found.kind, host=found.host):
                 return self.async_abort(reason="already_configured")
             elif any(s[CONF_KIND] == found.kind for s in sources):

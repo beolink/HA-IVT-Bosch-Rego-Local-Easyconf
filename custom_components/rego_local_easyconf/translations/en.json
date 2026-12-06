@@ -91,7 +91,8 @@
       "cannot_connect": "Nothing answered there as EMS-ESP or Husdata.",
       "invalid_auth": "The gateway refused the login.",
       "invalid_code": "The code was refused. Codes are single use and expire quickly: open the new link and try again.",
-      "kind_present": "This pump already has a source of that kind."
+      "kind_present": "This pump already has a source of that kind.",
+      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
     },
     "abort": {
       "already_configured": "Already set up.",
@@ -99,7 +100,8 @@
       "no_gateways": "The account has no gateway. Finish pairing the K30/K40 in the app first.",
       "no_sources": "Nothing to set up.",
       "homecom_login_expired": "Bosch HomeCom's login has expired. Log in to Bosch HomeCom again, or log in here on its own.",
-      "cannot_connect": "Bosch's cloud did not answer."
+      "cannot_connect": "Bosch's cloud did not answer.",
+      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
     }
   },
   "options": {
@@ -179,7 +181,8 @@
       "cannot_connect": "Nothing answered there as EMS-ESP or Husdata.",
       "invalid_auth": "The gateway refused the login.",
       "invalid_code": "The code was refused. Codes are single use and expire quickly: open the new link and try again.",
-      "kind_present": "This pump already has a source of that kind."
+      "kind_present": "This pump already has a source of that kind.",
+      "husdata_api_off": "The Husdata interface answers, but its API is switched off. On its web page, open Config → API & Webhooks, set API_ENABLED to Read/Write (Readonly to read only), save and restart the interface. Then try again."
     },
     "abort": {
       "already_configured": "That source is already set up.",
