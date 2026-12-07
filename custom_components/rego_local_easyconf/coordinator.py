@@ -28,7 +28,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import DOMAIN, SOURCE_HUSDATA, SOURCE_PRIORITY
 from .merge import Binding, bind, first_value, primary_point, priority, write_target
-from .model import Point, Source, SourceError, SourceInfo, Value, WriteRefused, same_value
+from .model import Point, Source, SourceError, SourceInfo, Value, WriteRefused, same_value, shown
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -227,7 +227,11 @@ class RegoCoordinator(DataUpdateCoordinator[dict[str, Value]]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="write_not_taken",
-                translation_placeholders={"key": point.key, "asked": str(value), "held": str(stored)},
+                translation_placeholders={
+                    "key": point.key,
+                    "asked": shown(point, value),
+                    "held": shown(point, stored),
+                },
             )
         if stored is not None:
             if stored != value:

@@ -169,10 +169,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RegoConfigEntry) -> bool
     entry.runtime_data = coordinator
     # The pump's device first, so the controller, the mixing module and the
     # gateways can name it as the device they sit behind.
-    from .entity import pump_device_info
+    from .entity import pump_device_fields
 
     coordinator.pump_device_id = (
-        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **pump_device_info(coordinator)).id
+        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **pump_device_fields(coordinator)).id
     )
 
     if coordinator.cop is not None:

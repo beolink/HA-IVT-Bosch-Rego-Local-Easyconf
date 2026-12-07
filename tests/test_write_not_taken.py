@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 import pytest
 
 from custom_components.rego_local_easyconf.coordinator import RegoCoordinator
-from custom_components.rego_local_easyconf.model import BOOL, NUMBER, Point, same_value
+from custom_components.rego_local_easyconf.model import BOOL, NUMBER, Point, same_value, shown
 
 PROGRAM = Point("husdata", "heatpump", "2213", "Warm Water program", NUMBER, writable=True, step=1.0)
 EXT = Point("husdata", "heatpump", "2233", "External control", BOOL, writable=True)
@@ -28,6 +28,12 @@ def test_same_value():
     assert same_value(EXT, True, 1.0) and same_value(EXT, False, 0.0) and not same_value(EXT, True, 0.0)
     assert same_value(PROGRAM, 1, 1.0) and not same_value(PROGRAM, 0, 1.0)
     assert same_value(SETPOINT, 21.0, 21.2) and not same_value(SETPOINT, 21.0, 21.5)
+
+
+def test_shown_reads_as_a_person_would():
+    assert shown(PROGRAM, 0.0) == "0" and shown(PROGRAM, 2) == "2"
+    assert shown(SETPOINT, 20.5) == "20.5" and shown(SETPOINT, "21.0") == "21"
+    assert shown(EXT, True) == "1" and shown(EXT, 0.0) == "0"
 
 
 def _coordinator(kind, before, holds):
@@ -46,13 +52,16 @@ def _coordinator(kind, before, holds):
 
 
 async def test_a_husdata_write_the_pump_does_not_keep_is_an_error():
-    for point, before, asked, holds in ((PROGRAM, 1.0, 0, 1.0), (EXT, 0.0, True, 0.0)):
+    for point, before, asked, holds, said in (
+        (PROGRAM, 1.0, 0, 1.0, ("0", "1")),
+        (EXT, 0.0, True, 0.0, ("1", "0")),
+    ):
         coordinator = _coordinator("husdata", before, holds)
         coordinator.values[point.uid] = before
         with pytest.raises(HomeAssistantError) as err:
             await coordinator.async_write_point(point, asked)
         assert err.value.translation_key == "write_not_taken"
-        assert err.value.translation_placeholders == {"key": point.key, "asked": str(asked), "held": str(holds)}
+        assert err.value.translation_placeholders == {"key": point.key, "asked": said[0], "held": said[1]}
 
 
 async def test_taken_clamped_and_other_sources_are_no_error():

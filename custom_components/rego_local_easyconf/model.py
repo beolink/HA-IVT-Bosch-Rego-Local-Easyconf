@@ -169,6 +169,15 @@ def same_value(point: Point, a: Any, b: Any) -> bool:
     return a == b
 
 
+def shown(point: Point, value: Any) -> str:
+    """A value as a person reads it: on/off points as 1 or 0, numbers without
+    a trailing .0 (a program of 1, a setpoint of 20.5)."""
+    if point.kind == BOOL:
+        return "1" if to_bool(value) else "0"
+    number = to_number(value)
+    return f"{number:g}" if number is not None else str(value)
+
+
 def coerce(point: Point, value: Any) -> Value:
     """A raw value as the kind its point says it is; None when it is not one."""
     if value is None or value == "":

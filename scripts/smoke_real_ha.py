@@ -49,6 +49,20 @@ def check(condition: bool, what: str) -> None:
         failures.append(what)
 
 
+class Reports(logging.Handler):
+    """Home Assistant's reports of deprecated use by this integration
+    (helpers.frame), such as unpacking a DeviceInfo on 2026.12."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        message = record.getMessage()
+        if f"custom integration '{DOMAIN}'" in message:
+            self.lines.append(message)
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -143,6 +157,8 @@ async def main() -> int:
     from homeassistant.setup import async_setup_component
 
     logging.basicConfig(level=logging.WARNING)
+    reports = Reports()
+    logging.getLogger("homeassistant.helpers.frame").addHandler(reports)
     fake = FakeEmsEsp()
     port = await fake.start()
     host = f"127.0.0.1:{port}"
@@ -271,6 +287,11 @@ async def main() -> int:
             check(await hass.config_entries.async_unload(entry.entry_id), "unloads")
         await hass.async_stop(force=True)
     await fake.runner.cleanup()
+    check(
+        not reports.lines,
+        "Home Assistant reports no deprecated use by the integration"
+        + (f" (got: {reports.lines[0][:300]})" if reports.lines else ""),
+    )
     print("\nFAILED: " + "; ".join(failures) if failures else "\nall passed")
     return 1 if failures else 0
 

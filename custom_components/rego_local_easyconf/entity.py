@@ -45,7 +45,12 @@ SUBDEVICE_NAMES = {
 PUMP_DEVICES = frozenset({"boiler", "heatpump"})
 
 
-def pump_device_info(coordinator: RegoCoordinator) -> DeviceInfo:
+def pump_device_fields(coordinator: RegoCoordinator) -> dict:
+    """The pump device's fields as a plain dict, for the device registry.
+
+    Home Assistant 2026.12 made DeviceInfo a dataclass and reports reading or
+    unpacking it as a dict; the registry call takes these fields instead.
+    """
     entry = coordinator.config_entry
     brand, model, sw = None, None, None
     for state in coordinator.sources:
@@ -56,13 +61,17 @@ def pump_device_info(coordinator: RegoCoordinator) -> DeviceInfo:
                 brand = brand or device.brand
                 model = model or device.model
                 sw = sw or device.sw_version
-    return DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        manufacturer=brand or "Bosch",
-        model=model,
-        sw_version=sw,
-        name=entry.title,
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "manufacturer": brand or "Bosch",
+        "model": model,
+        "sw_version": sw,
+        "name": entry.title,
+    }
+
+
+def pump_device_info(coordinator: RegoCoordinator) -> DeviceInfo:
+    return DeviceInfo(**pump_device_fields(coordinator))
 
 
 def _via(coordinator: RegoCoordinator) -> dict:
