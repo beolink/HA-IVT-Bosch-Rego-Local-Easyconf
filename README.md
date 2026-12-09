@@ -208,7 +208,9 @@ delivered over 5 873 kWh used, 4.88.
 
 ## The page
 
-Setting the integration up adds **Heatpump** to the sidebar: Overview,
+Setting the integration up adds the pump's brand to the sidebar (**IVT**,
+or whatever brand the gateway reports; **Värmepump** / **Heat pump** when no
+source names one, or two pumps differ), at `/rego-easyconf`: Overview,
 Controls, Performance and All values, built from the entities' roles and
 attributes, every value with its explanation. The same view is a card:
 

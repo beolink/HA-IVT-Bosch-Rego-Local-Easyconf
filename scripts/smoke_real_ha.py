@@ -12,7 +12,8 @@ In order: the config flow from the menu through the typed-in address, the
 login and the cloud offer to an entry; the entry set up with every platform;
 the entities and their values; a heating mode chosen (two writes, one per
 circuit); the hot water boost; and the entry unloaded. The frontend is not
-installed in the venv, so the panel registration is replaced by a no-op.
+installed in the venv, so the panel registration is replaced by a stand-in
+that keeps the title it is given (the pump's brand, IVT).
 
 Usage: <venv with homeassistant>/bin/python scripts/smoke_real_ha.py
 Ends with os._exit: Python 3.14 crashes on shutdown after Home Assistant's C
@@ -180,8 +181,10 @@ async def main() -> int:
         # No frontend package in the venv: count it as there, and skip the panel.
         hass.config.components.update({"frontend", "panel_custom"})
 
-        async def no_frontend(*_args, **_kwargs):
-            return None
+        titles: list[str] = []
+
+        async def no_frontend(_hass, _version, title):
+            titles.append(title)
 
         with patch(f"custom_components.{DOMAIN}.async_register_frontend", no_frontend):
             flow = hass.config_entries.flow
@@ -284,6 +287,7 @@ async def main() -> int:
                 f"the old {stale.entity_id} of a value that is now {moved.entity_id} is removed",
             )
 
+            check(titles and set(titles) == {"IVT"}, f"the sidebar panel is named after the pump's brand ({titles})")
             check(await hass.config_entries.async_unload(entry.entry_id), "unloads")
         await hass.async_stop(force=True)
     await fake.runner.cleanup()

@@ -45,13 +45,8 @@ SUBDEVICE_NAMES = {
 PUMP_DEVICES = frozenset({"boiler", "heatpump"})
 
 
-def pump_device_fields(coordinator: RegoCoordinator) -> dict:
-    """The pump device's fields as a plain dict, for the device registry.
-
-    Home Assistant 2026.12 made DeviceInfo a dataclass and reports reading or
-    unpacking it as a dict; the registry call takes these fields instead.
-    """
-    entry = coordinator.config_entry
+def _pump_description(coordinator: RegoCoordinator) -> tuple[str | None, str | None, str | None]:
+    """The pump's brand, model and software as its sources report them."""
     brand, model, sw = None, None, None
     for state in coordinator.sources:
         if state.info is None:
@@ -61,6 +56,23 @@ def pump_device_fields(coordinator: RegoCoordinator) -> dict:
                 brand = brand or device.brand
                 model = model or device.model
                 sw = sw or device.sw_version
+    return brand, model, sw
+
+
+def pump_brand(coordinator: RegoCoordinator) -> str | None:
+    """The brand the pump's sources report (IVT, Bosch, Buderus); None when
+    none says, as the Bosch cloud does not."""
+    return _pump_description(coordinator)[0]
+
+
+def pump_device_fields(coordinator: RegoCoordinator) -> dict:
+    """The pump device's fields as a plain dict, for the device registry.
+
+    Home Assistant 2026.12 made DeviceInfo a dataclass and reports reading or
+    unpacking it as a dict; the registry call takes these fields instead.
+    """
+    entry = coordinator.config_entry
+    brand, model, sw = _pump_description(coordinator)
     return {
         "identifiers": {(DOMAIN, entry.entry_id)},
         "manufacturer": brand or "Bosch",

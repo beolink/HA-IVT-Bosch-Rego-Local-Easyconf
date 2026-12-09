@@ -40,7 +40,7 @@ from .const import (
 )
 from .coordinator import RegoCoordinator, SourceState
 from .cop import STORAGE_VERSION as COP_STORAGE_VERSION, CopTracker
-from .frontend import async_register_frontend, async_unregister_frontend
+from .frontend import async_register_frontend, async_retitle_frontend, async_unregister_frontend, panel_title
 from .heating_mode import BLOCKED, BOOST, ECO, Controller, Lever, steps_from
 from .model import AuthError, SourceError
 from .sources import build, dump, load, points_store
@@ -184,7 +184,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RegoConfigEntry) -> bool
         entry.async_on_unload(async_track_time_interval(hass, sample, COP_SAMPLE_INTERVAL))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await async_register_frontend(hass, version)
+    await async_register_frontend(hass, version, _panel_title(hass, coordinator))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -241,7 +241,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: RegoConfigEntry) -> boo
             e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries(DOMAIN)
         ):
             async_unregister_frontend(hass)
+        else:
+            await async_retitle_frontend(hass, _panel_title(hass, None, leaving=entry.entry_id))
     return unloaded
+
+
+def _panel_title(hass: HomeAssistant, current: RegoCoordinator | None, leaving: str | None = None) -> str:
+    """The sidebar title for every pump that stays loaded, plus the one being
+    set up (not yet LOADED while its setup runs)."""
+    from .entity import pump_brand
+
+    coordinators = [
+        e.runtime_data
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if e.state is ConfigEntryState.LOADED and e.entry_id != leaving and getattr(e, "runtime_data", None) is not None
+    ]
+    if current is not None and current not in coordinators:
+        coordinators.append(current)
+    return panel_title((pump_brand(c) for c in coordinators), hass.config.language)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

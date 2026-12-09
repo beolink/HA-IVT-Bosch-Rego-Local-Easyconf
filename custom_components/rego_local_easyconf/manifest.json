@@ -28,7 +28,7 @@
     "+/HP/0007"
   ],
   "requirements": [],
-  "version": "0.2.4",
+  "version": "0.2.5",
   "zeroconf": [
     {
       "type": "_http._tcp.local.",

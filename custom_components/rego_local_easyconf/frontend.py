@@ -2,7 +2,9 @@
 
 Two things are registered when the first pump is set up:
 
-* **A sidebar panel, "Heatpump".** This is what makes it automatic. A custom
+* **A sidebar panel named after the pump's brand** ("IVT", as the NIBE
+  integration's panel says "NIBE"), or "Värmepump" / "Heat pump" when no source
+  names a brand or two pumps differ. This is what makes it automatic. A custom
   integration cannot create a dashboard cleanly: Home Assistant keeps the
   dashboards collection in a local variable inside the Lovelace component and
   never exposes it, so doing so means reaching into internals that move between
@@ -20,6 +22,7 @@ Neither ever edits an existing dashboard.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import logging
 from pathlib import Path
 
@@ -41,11 +44,33 @@ PANEL_URL_PATH = "rego-easyconf"
 PANEL_ELEMENT = "rego-easyconf-panel"
 
 _REGISTERED = f"{DOMAIN}_frontend_registered"
+#: The sidebar title our panel was registered with; absent when another
+#: panel held the path and ours was not added.
+_TITLE = f"{DOMAIN}_panel_title"
+_MODULE = f"{DOMAIN}_panel_module"
+
+#: The plain word for the panel when no single brand fits.
+GENERIC_TITLES = {"sv": "Värmepump", "en": "Heat pump"}
 
 
-async def async_register_frontend(hass: HomeAssistant, version: str) -> None:
-    """Serve the card, add it as a resource, and add the sidebar panel. Once."""
+def panel_title(brands: Iterable[str | None], language: str | None) -> str:
+    """The sidebar's name for the pumps: their brand when every pump that
+    names one names the same (case aside), else the plain word in the
+    installation's language."""
+    known: dict[str, str] = {}
+    for brand in brands:
+        if brand and brand.strip():
+            known.setdefault(brand.strip().casefold(), brand.strip())
+    if len(known) == 1:
+        return next(iter(known.values()))
+    return GENERIC_TITLES["sv" if (language or "").lower().startswith("sv") else "en"]
+
+
+async def async_register_frontend(hass: HomeAssistant, version: str, title: str) -> None:
+    """Serve the card, add it as a resource, and add the sidebar panel. Once;
+    a later pump only renames the panel when the title it makes differs."""
     if hass.data.get(_REGISTERED):
+        await async_retitle_frontend(hass, title)
         return
     hass.data[_REGISTERED] = True
     versioned = f"{CARD_URL}?v={version}"
@@ -62,21 +87,39 @@ async def async_register_frontend(hass: HomeAssistant, version: str) -> None:
         _LOGGER.debug("Static path for the card not registered: %s", err)
 
     await _async_register_resource(hass, versioned)
+    hass.data[_MODULE] = versioned
+    await _async_add_panel(hass, title)
 
+
+async def _async_add_panel(hass: HomeAssistant, title: str) -> None:
     try:
         await panel_custom.async_register_panel(
             hass,
             frontend_url_path=PANEL_URL_PATH,
             webcomponent_name=PANEL_ELEMENT,
-            sidebar_title="Heatpump",
+            sidebar_title=title,
             sidebar_icon="mdi:heat-pump",
-            module_url=versioned,
+            module_url=hass.data[_MODULE],
             require_admin=False,
         )
     except ValueError as err:
         # A panel already sits at this path - from a reload, or another
         # integration. Leave it alone rather than overwrite it.
         _LOGGER.debug("Sidebar panel not registered: %s", err)
+        return
+    hass.data[_TITLE] = title
+
+
+async def async_retitle_frontend(hass: HomeAssistant, title: str) -> None:
+    """Give our panel a new name: a second pump of another brand, or the
+    other one gone. panel_custom has no update, so it goes and comes back at
+    the same address. A panel that is not ours is never touched."""
+    current = hass.data.get(_TITLE)
+    if current is None or current == title:
+        return
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    hass.data.pop(_TITLE, None)
+    await _async_add_panel(hass, title)
 
 
 async def _async_register_resource(hass: HomeAssistant, versioned: str) -> None:
@@ -111,4 +154,6 @@ def async_unregister_frontend(hass: HomeAssistant) -> None:
     """Remove the sidebar panel once no pump is left to show."""
     if not hass.data.pop(_REGISTERED, False):
         return
-    frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    hass.data.pop(_MODULE, None)
+    if hass.data.pop(_TITLE, None) is not None:
+        frontend.async_remove_panel(hass, PANEL_URL_PATH)
